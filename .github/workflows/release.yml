@@ -1,0 +1,41 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # Sanity gate: never cut a release from code that does not build or pass.
+      - name: Build
+        run: go build ./...
+
+      - name: Test
+        run: go test ./...
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+
+      # Prime the Go module proxy so the new version is immediately installable
+      # and appears on pkg.go.dev without waiting for the first external fetch.
+      - name: Warm Go module proxy
+        env:
+          GOPROXY: proxy.golang.org
+        run: |
+          go list -m "github.com/Shubhangcs/betterenv@${GITHUB_REF_NAME}" || true
